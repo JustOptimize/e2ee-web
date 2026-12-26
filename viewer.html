@@ -13,8 +13,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <!--
-        default-src 'none' plus connect-src 'none' means this page cannot talk to any server.
-        The only things it may fetch are the images and videos a message points at.
+        default-src 'none' plus connect-src 'none' blocks everything except images and videos.
+        Avatars and emoji load on their own, media a message links to only loads when clicked.
     -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http: data: blob:; media-src https: http:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
     <title>Encrypted Message</title>
@@ -1034,7 +1034,7 @@
             anchor.rel = "noreferrer noopener";
             anchor.append(...textNodes(label, ctx));
 
-            if (IMAGE_REGEX.test(href) || VIDEO_REGEX.test(href)) ctx.media.add(href);
+            if (URL.canParse(href) && (IMAGE_REGEX.test(href) || VIDEO_REGEX.test(href))) ctx.media.add(href);
             return anchor;
         }
 
@@ -1298,32 +1298,41 @@
 
             for (const url of ctx.media) {
                 const frame = el("div", "media");
-                if (VIDEO_REGEX.test(url)) {
-                    const video = el("video");
-                    video.src = url;
-                    video.controls = true;
-                    frame.append(video);
-                } else {
-                    const image = el("img");
-                    image.src = url;
-                    image.alt = "";
-                    image.loading = "lazy";
-                    image.addEventListener("error", () => frame.remove(), { once: true });
-                    frame.append(image);
-                }
+                const isVideo = VIDEO_REGEX.test(url);
+                const load = el("button", "btn ghost", "Load " + (isVideo ? "video" : "image") + " from " + new URL(url).host);
+                load.title = "The site hosting it will see your IP address";
+                load.addEventListener("click", () => load.replaceWith(mediaNode(url, isVideo, frame)));
+                frame.append(load);
                 root.append(frame);
             }
 
             return root;
         }
 
-        const params = new URLSearchParams(location.search);
+        function mediaNode(url, isVideo, frame) {
+            if (isVideo) {
+                const video = el("video");
+                video.src = url;
+                video.controls = true;
+                return video;
+            }
+
+            const image = el("img");
+            image.src = url;
+            image.alt = "";
+            image.addEventListener("error", () => frame.remove(), { once: true });
+            return image;
+        }
+
+        /** Links carry the payload after the # so it never reaches the server. Older ones used the query string. */
+        const query = location.hash.startsWith("#?") ? location.hash.slice(1) : location.search;
+        const params = new URLSearchParams(query);
         const scroller = document.getElementById("scroller");
         const forgetButton = document.getElementById("forget");
         const themeButton = document.getElementById("theme");
 
         const message = {
-            payload: (/[?&]m=([A-Za-z0-9_-]+)/.exec(location.search) || [])[1] || null,
+            payload: (/[?&]m=([A-Za-z0-9_-]+)/.exec(query) || [])[1] || null,
             senderKey: params.get("k"),
             authorId: params.get("u"),
             name: params.get("n") || "Unknown User",
@@ -1480,7 +1489,7 @@
             row.append(unlock, remember);
             card.append(row);
 
-            card.append(el("p", "note", "Your key is read here and never sent anywhere — this page cannot reach the network at all. Only ever paste it into a copy of this page you trust."));
+            card.append(el("p", "note", "Your key is read in your browser and this page does not send it anywhere. Avatars and emoji load from Discord and jsDelivr. Only ever paste your key into a copy of this page you trust."));
 
             const submit = async () => {
                 if (!secret.value.trim()) return secret.focus();
@@ -1539,7 +1548,7 @@
 
             const input = el("input", "field");
             input.type = "text";
-            input.placeholder = "https://…?m=…";
+            input.placeholder = "https://…#?m=…";
 
             const row = el("div", "row");
             const grow = el("div", "grow");
@@ -1551,7 +1560,7 @@
             const go = () => {
                 const match = /[?&]m=/.exec(input.value);
                 if (!match) return;
-                location.search = input.value.slice(input.value.indexOf("?")).replace(/[\s<>()].*$/s, "");
+                location.hash = input.value.slice(input.value.indexOf("?")).replace(/[\s<>()].*$/s, "");
             };
 
             open.addEventListener("click", go);
@@ -1591,6 +1600,8 @@
         } catch { /* the default is fine */ }
 
         applyTheme(savedTheme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"));
+
+        window.addEventListener("hashchange", () => location.reload());
 
         async function main() {
             drawShell();

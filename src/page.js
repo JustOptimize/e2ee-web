@@ -4,13 +4,15 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-const params = new URLSearchParams(location.search);
+/** Links carry the payload after the # so it never reaches the server. Older ones used the query string. */
+const query = location.hash.startsWith("#?") ? location.hash.slice(1) : location.search;
+const params = new URLSearchParams(query);
 const scroller = document.getElementById("scroller");
 const forgetButton = document.getElementById("forget");
 const themeButton = document.getElementById("theme");
 
 const message = {
-    payload: (/[?&]m=([A-Za-z0-9_-]+)/.exec(location.search) || [])[1] || null,
+    payload: (/[?&]m=([A-Za-z0-9_-]+)/.exec(query) || [])[1] || null,
     senderKey: params.get("k"),
     authorId: params.get("u"),
     name: params.get("n") || "Unknown User",
@@ -167,7 +169,7 @@ function showKeyCard(errorText) {
     row.append(unlock, remember);
     card.append(row);
 
-    card.append(el("p", "note", "Your key is read here and never sent anywhere — this page cannot reach the network at all. Only ever paste it into a copy of this page you trust."));
+    card.append(el("p", "note", "Your key is read in your browser and this page does not send it anywhere. Avatars and emoji load from Discord and jsDelivr. Only ever paste your key into a copy of this page you trust."));
 
     const submit = async () => {
         if (!secret.value.trim()) return secret.focus();
@@ -226,7 +228,7 @@ function showEmptyState() {
 
     const input = el("input", "field");
     input.type = "text";
-    input.placeholder = "https://…?m=…";
+    input.placeholder = "https://…#?m=…";
 
     const row = el("div", "row");
     const grow = el("div", "grow");
@@ -238,7 +240,7 @@ function showEmptyState() {
     const go = () => {
         const match = /[?&]m=/.exec(input.value);
         if (!match) return;
-        location.search = input.value.slice(input.value.indexOf("?")).replace(/[\s<>()].*$/s, "");
+        location.hash = input.value.slice(input.value.indexOf("?")).replace(/[\s<>()].*$/s, "");
     };
 
     open.addEventListener("click", go);
@@ -278,6 +280,8 @@ try {
 } catch { /* the default is fine */ }
 
 applyTheme(savedTheme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"));
+
+window.addEventListener("hashchange", () => location.reload());
 
 async function main() {
     drawShell();

@@ -13,8 +13,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <!--
-        default-src 'none' plus connect-src 'none' means this page cannot talk to any server.
-        The only things it may fetch are the images and videos a message points at.
+        default-src 'none' plus connect-src 'none' blocks everything except images and videos.
+        Avatars and emoji load on their own, media a message links to only loads when clicked.
     -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http: data: blob:; media-src https: http:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
     <title>Encrypted Message</title>

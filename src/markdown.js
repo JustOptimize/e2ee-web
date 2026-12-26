@@ -55,7 +55,7 @@ function linkNode(url, label, ctx) {
     anchor.rel = "noreferrer noopener";
     anchor.append(...textNodes(label, ctx));
 
-    if (IMAGE_REGEX.test(href) || VIDEO_REGEX.test(href)) ctx.media.add(href);
+    if (URL.canParse(href) && (IMAGE_REGEX.test(href) || VIDEO_REGEX.test(href))) ctx.media.add(href);
     return anchor;
 }
 
@@ -319,23 +319,30 @@ function renderMarkup(text, mentions) {
 
     for (const url of ctx.media) {
         const frame = el("div", "media");
-        if (VIDEO_REGEX.test(url)) {
-            const video = el("video");
-            video.src = url;
-            video.controls = true;
-            frame.append(video);
-        } else {
-            const image = el("img");
-            image.src = url;
-            image.alt = "";
-            image.loading = "lazy";
-            image.addEventListener("error", () => frame.remove(), { once: true });
-            frame.append(image);
-        }
+        const isVideo = VIDEO_REGEX.test(url);
+        const load = el("button", "btn ghost", "Load " + (isVideo ? "video" : "image") + " from " + new URL(url).host);
+        load.title = "The site hosting it will see your IP address";
+        load.addEventListener("click", () => load.replaceWith(mediaNode(url, isVideo, frame)));
+        frame.append(load);
         root.append(frame);
     }
 
     return root;
+}
+
+function mediaNode(url, isVideo, frame) {
+    if (isVideo) {
+        const video = el("video");
+        video.src = url;
+        video.controls = true;
+        return video;
+    }
+
+    const image = el("img");
+    image.src = url;
+    image.alt = "";
+    image.addEventListener("error", () => frame.remove(), { once: true });
+    return image;
 }
 
 export { };
