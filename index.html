@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<!--
+    Vencord, a Discord client mod
+    Copyright (c) 2026 Vendicated and contributors
+    SPDX-License-Identifier: GPL-3.0-or-later
+
+    Built into viewer.html by build.mjs. Edit index.html, style.css and src/, not viewer.html.
+-->
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <!--
+        default-src 'none' plus connect-src 'none' means this page cannot talk to any server.
+        The only things it may fetch are the images and videos a message points at.
+    -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http: data: blob:; media-src https: http:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+    <title>Encrypted Message</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10V7a5 5 0 0 1 10 0v3' fill='none' stroke='%2323a55a' stroke-width='2' stroke-linecap='round'/%3E%3Crect x='4' y='10' width='16' height='10' rx='2' fill='%2323a55a'/%3E%3C/svg%3E">
+
+    <style>
+        /* #include style.css */
+    </style>
+</head>
+
+<body>
+    <div class="app">
+        <header class="topbar">
+            <svg class="lock" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M7 10V7a5 5 0 0 1 10 0v3" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                <rect x="4" y="10" width="16" height="10" rx="2" fill="currentColor" />
+            </svg>
+            <h1>encrypted-message</h1>
+            <div class="spacer"></div>
+            <button class="icon-btn hidden" id="forget" title="Forget the key stored on this device" aria-label="Forget key">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M5 7h14M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"
+                        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+            </button>
+            <button class="icon-btn" id="theme" title="Switch theme" aria-label="Switch theme"></button>
+        </header>
+
+        <main class="scroller" id="scroller"></main>
+    </div>
+
+    <script>
+        "use strict";
+
+        // #include src/helpers.js
+
+        // #include src/crypto.js
+
+        // #include src/keys.js
+
+        // #include src/markdown.js
+
+        // #include src/page.js
+    </script>
+</body>
+
+</html>

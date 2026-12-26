@@ -1,0 +1,1628 @@
+<!DOCTYPE html>
+<!--
+    Vencord, a Discord client mod
+    Copyright (c) 2026 Vendicated and contributors
+    SPDX-License-Identifier: GPL-3.0-or-later
+
+    Built into viewer.html by build.mjs. Edit index.html, style.css and src/, not viewer.html.
+-->
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <!--
+        default-src 'none' plus connect-src 'none' means this page cannot talk to any server.
+        The only things it may fetch are the images and videos a message points at.
+    -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http: data: blob:; media-src https: http:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+    <title>Encrypted Message</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10V7a5 5 0 0 1 10 0v3' fill='none' stroke='%2323a55a' stroke-width='2' stroke-linecap='round'/%3E%3Crect x='4' y='10' width='16' height='10' rx='2' fill='%2323a55a'/%3E%3C/svg%3E">
+
+    <style>
+        :root {
+            --bg-app: #1e1f22;
+            --bg-chat: #313338;
+            --bg-secondary: #2b2d31;
+            --bg-hover: rgba(2, 2, 2, 0.06);
+            --bg-input: #1e1f22;
+            --border: #3f4147;
+            --border-strong: #1e1f22;
+            --text-normal: #dbdee1;
+            --text-muted: #949ba4;
+            --text-header: #f2f3f5;
+            --interactive: #b5bac1;
+            --brand: #5865f2;
+            --brand-hover: #4752c4;
+            --link: #00a8fc;
+            --green: #23a55a;
+            --red: #f23f43;
+            --code-bg: #2b2d31;
+            --code-border: #1e1f22;
+            --quote-border: #4e5058;
+            --spoiler-bg: #1e1f22;
+            --spoiler-open: rgba(78, 80, 88, 0.3);
+            --mention-bg: rgba(88, 101, 242, 0.3);
+            --mention-text: #c9cdfb;
+            --divider: #3f4147;
+            --scroll-thumb: #1a1b1e;
+            --scroll-track: #2b2d31;
+            --skeleton: rgba(255, 255, 255, 0.06);
+
+            --font: "gg sans", "Noto Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+            --font-code: "gg mono", Consolas, "Andale Mono WT", "Andale Mono", "Lucida Console", monospace;
+            --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+        }
+
+        :root[data-theme="light"] {
+            --bg-app: #e3e5e8;
+            --bg-chat: #ffffff;
+            --bg-secondary: #f2f3f5;
+            --bg-hover: rgba(6, 6, 7, 0.02);
+            --bg-input: #ebedef;
+            --border: #dcdee1;
+            --border-strong: #cdcfd3;
+            --text-normal: #313338;
+            --text-muted: #5c5e66;
+            --text-header: #060607;
+            --interactive: #4e5058;
+            --link: #006ce7;
+            --code-bg: #f2f3f5;
+            --code-border: #e3e5e8;
+            --quote-border: #c4c9ce;
+            --spoiler-bg: #b7babf;
+            --spoiler-open: rgba(116, 127, 141, 0.25);
+            --mention-bg: rgba(88, 101, 242, 0.15);
+            --mention-text: #444ec1;
+            --divider: #e3e5e8;
+            --scroll-thumb: #c4c9ce;
+            --scroll-track: #f2f3f5;
+            --skeleton: rgba(6, 6, 7, 0.06);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            height: 100%;
+        }
+
+        body {
+            margin: 0;
+            font-family: var(--font);
+            font-size: 16px;
+            color: var(--text-normal);
+            background: var(--bg-app);
+            -webkit-font-smoothing: antialiased;
+            text-rendering: optimizeLegibility;
+        }
+
+        .app {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            background: var(--bg-chat);
+        }
+
+        /* #region chrome */
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            flex: 0 0 auto;
+            gap: 8px;
+            height: 48px;
+            padding: 0 16px;
+            box-shadow: 0 1px 0 rgba(4, 4, 5, 0.2), 0 1.5px 0 rgba(6, 6, 7, 0.05), 0 2px 0 rgba(4, 4, 5, 0.05);
+            z-index: 2;
+        }
+
+        .topbar h1 {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text-header);
+            white-space: nowrap;
+        }
+
+        .topbar .lock {
+            width: 24px;
+            height: 24px;
+            color: var(--text-muted);
+            flex: 0 0 auto;
+        }
+
+        .topbar .spacer {
+            flex: 1;
+        }
+
+        .icon-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            padding: 0;
+            border: 0;
+            border-radius: 4px;
+            color: var(--interactive);
+            background: transparent;
+            cursor: pointer;
+        }
+
+        .icon-btn:hover {
+            color: var(--text-header);
+            background: var(--bg-secondary);
+        }
+
+        .icon-btn svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        .scroller {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding-bottom: 24px;
+        }
+
+        .scroller::-webkit-scrollbar {
+            width: 16px;
+        }
+
+        .scroller::-webkit-scrollbar-track {
+            background: var(--scroll-track);
+            border: 4px solid transparent;
+            background-clip: padding-box;
+            border-radius: 8px;
+        }
+
+        .scroller::-webkit-scrollbar-thumb {
+            background: var(--scroll-thumb);
+            border: 4px solid transparent;
+            background-clip: padding-box;
+            border-radius: 8px;
+        }
+
+        /* #endregion */
+
+        /* #region message */
+
+        .divider {
+            display: flex;
+            align-items: center;
+            margin: 24px 16px 0;
+            height: 0;
+            border-top: 1px solid var(--divider);
+        }
+
+        .divider span {
+            margin: 0 auto;
+            padding: 2px 4px;
+            transform: translateY(-50%);
+            background: var(--bg-chat);
+            color: var(--text-muted);
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .message {
+            position: relative;
+            padding: 2px 48px 2px 72px;
+            margin-top: 17px;
+        }
+
+        .message:hover {
+            background: var(--bg-hover);
+        }
+
+        .message .avatar {
+            position: absolute;
+            left: 16px;
+            top: 2px;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            object-fit: cover;
+            background: var(--bg-secondary);
+        }
+
+        .msg-head {
+            display: block;
+            margin: 0;
+            font-size: 1rem;
+            font-weight: 400;
+            line-height: 1.375rem;
+        }
+
+        .username {
+            font-size: 1rem;
+            font-weight: 500;
+            line-height: 1.375rem;
+            color: var(--text-header);
+        }
+
+        .timestamp {
+            margin-left: 0.25rem;
+            font-size: 0.75rem;
+            line-height: 1.375rem;
+            color: var(--text-muted);
+            vertical-align: baseline;
+            cursor: default;
+        }
+
+        .markup {
+            font-size: 1rem;
+            line-height: 1.375rem;
+            color: var(--text-normal);
+            white-space: pre-wrap;
+            overflow-wrap: break-word;
+        }
+
+        .markup .fade-in {
+            animation: fade 0.18s ease-out;
+        }
+
+        @keyframes fade {
+            from {
+                opacity: 0;
+                transform: translateY(2px);
+            }
+
+            to {
+                opacity: 1;
+                transform: none;
+            }
+        }
+
+        /* #endregion */
+
+        /* #region markdown */
+
+        .markup strong {
+            font-weight: 700;
+        }
+
+        .markup em {
+            font-style: italic;
+        }
+
+        .markup u {
+            text-decoration: underline;
+        }
+
+        .markup s {
+            text-decoration: line-through;
+        }
+
+        .markup a {
+            color: var(--link);
+            text-decoration: none;
+        }
+
+        .markup a:hover {
+            text-decoration: underline;
+        }
+
+        .markup h1,
+        .markup h2,
+        .markup h3 {
+            margin: 16px 0 8px;
+            font-weight: 700;
+            line-height: 1.375em;
+            color: var(--text-header);
+        }
+
+        .markup h1 {
+            font-size: 1.5rem;
+        }
+
+        .markup h2 {
+            font-size: 1.25rem;
+        }
+
+        .markup h3 {
+            font-size: 1rem;
+        }
+
+        .markup .subtext {
+            margin-top: 4px;
+            font-size: 0.8125rem;
+            line-height: 1.1875rem;
+            color: var(--text-muted);
+        }
+
+        .markup blockquote {
+            display: block;
+            margin: 4px 0;
+            padding: 0 8px 0 12px;
+            border-left: 4px solid var(--quote-border);
+            border-radius: 4px;
+            max-width: 90%;
+        }
+
+        .markup code.inline {
+            padding: 0.2em 0.3em;
+            border-radius: 4px;
+            background: var(--code-bg);
+            font-family: var(--font-code);
+            font-size: 0.85em;
+            line-height: 1.125rem;
+            white-space: break-spaces;
+        }
+
+        .markup pre {
+            margin: 6px 0 0;
+            padding: 0.5em;
+            border: 1px solid var(--code-border);
+            border-radius: 4px;
+            background: var(--code-bg);
+            max-width: 90%;
+            white-space: pre-wrap;
+        }
+
+        .markup pre code {
+            display: block;
+            font-family: var(--font-code);
+            font-size: 0.875rem;
+            line-height: 1.125rem;
+            color: var(--text-normal);
+            white-space: pre-wrap;
+            overflow-wrap: break-word;
+        }
+
+        .markup ul,
+        .markup ol {
+            margin: 4px 0;
+            padding-left: 1.5em;
+            list-style-position: outside;
+        }
+
+        .markup ul {
+            list-style-type: disc;
+        }
+
+        .markup li {
+            white-space: pre-wrap;
+        }
+
+        .markup .mention {
+            padding: 0 2px;
+            border-radius: 3px;
+            background: var(--mention-bg);
+            color: var(--mention-text);
+            font-weight: 500;
+            unicode-bidi: plaintext;
+        }
+
+        .markup .mention.interactive:hover {
+            background: var(--brand);
+            color: #fff;
+            cursor: pointer;
+        }
+
+        .markup .ts {
+            padding: 0 2px;
+            border-radius: 3px;
+            background: var(--mention-bg);
+            cursor: default;
+        }
+
+        .markup .spoiler {
+            border-radius: 4px;
+            background: var(--spoiler-bg);
+            cursor: pointer;
+        }
+
+        .markup .spoiler > span {
+            opacity: 0;
+            transition: opacity 0.1s ease;
+        }
+
+        .markup .spoiler.revealed {
+            background: var(--spoiler-open);
+            cursor: text;
+        }
+
+        .markup .spoiler.revealed > span {
+            opacity: 1;
+        }
+
+        .markup .emoji {
+            width: 1.375em;
+            height: 1.375em;
+            margin: 0 0.05em;
+            vertical-align: -0.3em;
+            object-fit: contain;
+            font-family: var(--font-emoji);
+            font-size: 1.05em;
+        }
+
+        .markup .emoji.jumbo {
+            width: 3rem;
+            height: 3rem;
+            vertical-align: -0.55em;
+            font-size: 2.8rem;
+        }
+
+        .media {
+            margin-top: 8px;
+            max-width: 550px;
+        }
+
+        .media img,
+        .media video {
+            display: block;
+            max-width: 100%;
+            max-height: 350px;
+            border-radius: 8px;
+        }
+
+        /* #endregion */
+
+        /* #region states */
+
+        .locked {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--text-muted);
+            font-style: italic;
+        }
+
+        .skeleton {
+            display: block;
+            height: 1rem;
+            margin: 5px 0;
+            border-radius: 4px;
+            background: var(--skeleton);
+            animation: pulse 1.4s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.45;
+            }
+        }
+
+        .card {
+            max-width: 560px;
+            margin-top: 8px;
+            padding: 16px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--bg-secondary);
+            white-space: normal;
+        }
+
+        .card h2 {
+            margin: 0 0 4px;
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text-header);
+        }
+
+        .card p {
+            margin: 0 0 12px;
+            font-size: 0.875rem;
+            line-height: 1.25rem;
+            color: var(--text-muted);
+        }
+
+        .card p.error {
+            color: var(--red);
+            font-weight: 500;
+        }
+
+        .card label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+
+        .field {
+            display: block;
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border-strong);
+            border-radius: 3px;
+            background: var(--bg-input);
+            color: var(--text-normal);
+            font-family: inherit;
+            font-size: 0.9375rem;
+            line-height: 1.25rem;
+            resize: vertical;
+        }
+
+        textarea.field {
+            min-height: 84px;
+            font-family: var(--font-code);
+            font-size: 0.8125rem;
+            word-break: break-all;
+        }
+
+        .field:focus {
+            outline: none;
+            border-color: var(--brand);
+        }
+
+        .row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 12px;
+            flex-wrap: wrap;
+        }
+
+        .row .grow {
+            flex: 1;
+        }
+
+        .btn {
+            padding: 10px 16px;
+            border: 0;
+            border-radius: 3px;
+            background: var(--brand);
+            color: #fff;
+            font-family: inherit;
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+        .btn:hover {
+            background: var(--brand-hover);
+        }
+
+        .btn.ghost {
+            background: transparent;
+            color: var(--interactive);
+        }
+
+        .btn.ghost:hover {
+            background: transparent;
+            color: var(--text-header);
+            text-decoration: underline;
+        }
+
+        .card label.check {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin: 0;
+            font-size: 0.8125rem;
+            font-weight: 400;
+            letter-spacing: 0;
+            text-transform: none;
+            color: var(--text-normal);
+            cursor: pointer;
+        }
+
+        .card label.check input {
+            width: 16px;
+            height: 16px;
+            accent-color: var(--brand);
+            cursor: pointer;
+        }
+
+        .note {
+            margin: 12px 0 0;
+            font-size: 0.75rem;
+            line-height: 1.1rem;
+            color: var(--text-muted);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* #endregion */
+
+        @media (max-width: 600px) {
+            .message {
+                padding: 2px 16px 2px 60px;
+            }
+
+            .message .avatar {
+                left: 10px;
+                width: 36px;
+                height: 36px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app">
+        <header class="topbar">
+            <svg class="lock" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M7 10V7a5 5 0 0 1 10 0v3" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                <rect x="4" y="10" width="16" height="10" rx="2" fill="currentColor" />
+            </svg>
+            <h1>encrypted-message</h1>
+            <div class="spacer"></div>
+            <button class="icon-btn hidden" id="forget" title="Forget the key stored on this device" aria-label="Forget key">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M5 7h14M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"
+                        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+            </button>
+            <button class="icon-btn" id="theme" title="Switch theme" aria-label="Switch theme"></button>
+        </header>
+
+        <main class="scroller" id="scroller"></main>
+    </div>
+
+    <script>
+        "use strict";
+
+        function el(tag, className, text) {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text != null) node.textContent = text;
+            return node;
+        }
+
+        function svg(path, size) {
+            const wrap = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+            wrap.setAttribute("viewBox", "0 0 24 24");
+            wrap.setAttribute("fill", "none");
+            wrap.setAttribute("width", size || 16);
+            wrap.setAttribute("height", size || 16);
+            const node = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            node.setAttribute("d", path);
+            node.setAttribute("stroke", "currentColor");
+            node.setAttribute("stroke-width", "2");
+            node.setAttribute("stroke-linecap", "round");
+            wrap.append(node);
+            return wrap;
+        }
+
+        function fromBase64(text) {
+            const normalised = text.replace(/-/g, "+").replace(/_/g, "/");
+            const binary = atob(normalised + "=".repeat((4 - normalised.length % 4) % 4));
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+            return bytes;
+        }
+
+        function toBase64(bytes) {
+            let binary = "";
+            for (const byte of bytes) binary += String.fromCharCode(byte);
+            return btoa(binary);
+        }
+
+        /** Thrown for anything we want to show the reader verbatim. */
+        class Problem extends Error { }
+
+        const CURVE = { name: "ECDH", namedCurve: "P-256" };
+        const encoder = new TextEncoder();
+        const WRAP_INFO = encoder.encode("EquicordE2EEChat-wrap-v2");
+        const KEY_ID_INFO = encoder.encode("EquicordE2EEChat-keyid-v2");
+        const TAG_INFO = encoder.encode("EquicordE2EEChat-tag-v3");
+        const EMPTY_SALT = new Uint8Array(0);
+
+        const VERSION = 3;
+        const MIN_VERSION = 2;
+        const IV_LENGTH = 12;
+        const KEY_ID_LENGTH = 4;
+        const WRAPPED_LENGTH = 48;
+        const ENVELOPE_LENGTH = KEY_ID_LENGTH + IV_LENGTH + WRAPPED_LENGTH;
+        const HEADER_LENGTH = 2;
+
+        const BACKUP_PREFIX = "EQE2EKEY1:";
+        const BACKUP_SALT_LENGTH = 16;
+        const PBKDF2_ITERATIONS = 250000;
+
+        const derivedPairs = new Map();
+
+        /** The key id and wrapping key shared by one of our private keys and a public key. */
+        async function pairKeys(entry, publicKeyBase64) {
+            const cacheKey = entry.id + "|" + publicKeyBase64;
+            if (derivedPairs.has(cacheKey)) return derivedPairs.get(cacheKey);
+
+            const derived = (async () => {
+                const theirKey = await crypto.subtle.importKey("raw", fromBase64(publicKeyBase64), CURVE, false, []);
+                const bits = await crypto.subtle.deriveBits({ name: "ECDH", public: theirKey }, entry.privateKey, 256);
+                const base = await crypto.subtle.importKey("raw", bits, "HKDF", false, ["deriveKey", "deriveBits"]);
+
+                const keyId = await crypto.subtle.deriveBits(
+                    { name: "HKDF", hash: "SHA-256", salt: EMPTY_SALT, info: KEY_ID_INFO }, base, KEY_ID_LENGTH * 8);
+
+                const wrappingKey = await crypto.subtle.deriveKey(
+                    { name: "HKDF", hash: "SHA-256", salt: EMPTY_SALT, info: WRAP_INFO },
+                    base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+
+                const tagKey = await crypto.subtle.deriveKey(
+                    { name: "HKDF", hash: "SHA-256", salt: EMPTY_SALT, info: TAG_INFO },
+                    base, { name: "HMAC", hash: "SHA-256", length: 256 }, false, ["sign"]);
+
+                return { keyId: new Uint8Array(keyId), wrappingKey, tagKey };
+            })();
+
+            derivedPairs.set(cacheKey, derived);
+            return derived;
+        }
+
+        /**
+         * Walks every private key we hold against every public key the sender might have used,
+         * looking for the envelope that was wrapped for us.
+         */
+        async function decryptPayload(payload, authorId, keys, publicKeys) {
+            let bytes;
+            try {
+                bytes = fromBase64(payload);
+            } catch {
+                throw new Problem("This link is damaged, so there is nothing to decrypt.");
+            }
+
+            if (bytes.length <= HEADER_LENGTH) throw new Problem("This link is cut off, so the message cannot be read.");
+
+            const version = bytes[0];
+            if (version < MIN_VERSION || version > VERSION) throw new Problem("This message was made by a different version of E2EEChat.");
+
+            // Version 2 bound the body to an id that rode along in the link. Later versions keep it inside the body.
+            if (version === 2 && !authorId) {
+                throw new Problem("This link is missing the sender it needs. Ask them to resend it from a current version of the plugin.");
+            }
+
+            const count = bytes[1];
+            const bodyStart = HEADER_LENGTH + count * ENVELOPE_LENGTH + IV_LENGTH;
+            if (bytes.length <= bodyStart) throw new Problem("This link is cut off, so the message cannot be read.");
+
+            let damaged = false;
+
+            for (const entry of keys) {
+                for (const publicKey of publicKeys) {
+                    let pair;
+                    try {
+                        pair = await pairKeys(entry, publicKey);
+                    } catch {
+                        continue; // A malformed public key should not stop the search.
+                    }
+
+                    for (let i = 0; i < count; i++) {
+                        const start = HEADER_LENGTH + i * ENVELOPE_LENGTH;
+                        const iv = bytes.subarray(start + KEY_ID_LENGTH, start + KEY_ID_LENGTH + IV_LENGTH);
+
+                        const expected = version === 2
+                            ? pair.keyId
+                            : new Uint8Array(await crypto.subtle.sign("HMAC", pair.tagKey, iv)).subarray(0, KEY_ID_LENGTH);
+                        if (!expected.every((byte, index) => bytes[start + index] === byte)) continue;
+
+                        const wrapped = bytes.subarray(start + KEY_ID_LENGTH + IV_LENGTH, start + ENVELOPE_LENGTH);
+                        const rawContentKey = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, pair.wrappingKey, wrapped).catch(() => null);
+                        if (!rawContentKey) {
+                            damaged = true;
+                            continue;
+                        }
+
+                        const contentKey = await crypto.subtle.importKey("raw", rawContentKey, "AES-GCM", false, ["decrypt"]);
+
+                        const plaintext = await crypto.subtle.decrypt(
+                            {
+                                name: "AES-GCM",
+                                iv: bytes.subarray(bodyStart - IV_LENGTH, bodyStart),
+                                additionalData: encoder.encode(version === 2 ? authorId : "")
+                            },
+                            contentKey,
+                            bytes.subarray(bodyStart)
+                        ).catch(() => { throw new Problem("The message body would not open. The link is probably damaged."); });
+
+                        const text = new TextDecoder().decode(plaintext);
+                        if (version < 3) return { text, header: null };
+
+                        // Version 3 puts a line of JSON with the sender's details in front of the text.
+                        const split = text.indexOf("\n");
+                        try {
+                            return { text: text.slice(split + 1), header: JSON.parse(text.slice(0, split)) };
+                        } catch {
+                            throw new Problem("This message was made by a different version of E2EEChat.");
+                        }
+                    }
+                }
+            }
+
+            if (damaged) throw new Problem("Your key fits this message but it would not open. The link is probably damaged.");
+            throw new Problem("This message was not encrypted for the key you gave, so it cannot be read here.");
+        }
+
+        const STORAGE_KEY = "equicord-e2ee-viewer.v1";
+
+        function importPrivateKey(jwk) {
+            return crypto.subtle.importKey("jwk", jwk, CURVE, true, ["deriveBits"]);
+        }
+
+        /** The raw public key that goes with a private JWK, so we can read our own messages back. */
+        async function publicKeyOfJwk(jwk) {
+            const stripped = { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y, ext: true };
+            const key = await crypto.subtle.importKey("jwk", stripped, CURVE, true, []);
+            return toBase64(new Uint8Array(await crypto.subtle.exportKey("raw", key)));
+        }
+
+        async function passphraseKey(passphrase, salt) {
+            const base = await crypto.subtle.importKey("raw", encoder.encode(passphrase), "PBKDF2", false, ["deriveKey"]);
+            return crypto.subtle.deriveKey(
+                { name: "PBKDF2", salt, iterations: PBKDF2_ITERATIONS, hash: "SHA-256" },
+                base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+        }
+
+        function isEncryptedBackup(text) {
+            const trimmed = text.trim();
+            if (!trimmed.startsWith(BACKUP_PREFIX)) return false;
+            try {
+                return fromBase64(trimmed.slice(BACKUP_PREFIX.length))[0] === 1;
+            } catch {
+                return false;
+            }
+        }
+
+        /** Turns whatever was pasted into the private JWKs and known public keys it contains. */
+        async function readSecret(text, passphrase) {
+            const trimmed = text.trim();
+
+            if (trimmed.startsWith(BACKUP_PREFIX)) return readBackup(trimmed, passphrase);
+
+            let parsed;
+            try {
+                parsed = JSON.parse(trimmed);
+            } catch {
+                throw new Problem("That is neither a key backup nor a private key. Export your keys from the plugin and paste the whole EQE2EKEY1 line.");
+            }
+
+            const list = Array.isArray(parsed) ? parsed : [parsed];
+            const jwks = list.map(item => item && item.privateKey ? item.privateKey : item);
+
+            if (!jwks.every(jwk => jwk && jwk.kty === "EC" && jwk.d)) {
+                throw new Problem("That JSON does not hold a private key. It needs the full key, including its \"d\" value.");
+            }
+
+            return { jwks, publicKeys: [] };
+        }
+
+        async function readBackup(trimmed, passphrase) {
+            let bytes;
+            try {
+                bytes = fromBase64(trimmed.slice(BACKUP_PREFIX.length));
+            } catch {
+                throw new Problem("That backup is damaged. Copy it again from the plugin.");
+            }
+
+            let json;
+            if (bytes[0] === 1) {
+                if (!passphrase) throw new Problem("This backup is encrypted. Enter the passphrase you gave it.");
+
+                const salt = bytes.subarray(1, 1 + BACKUP_SALT_LENGTH);
+                const iv = bytes.subarray(1 + BACKUP_SALT_LENGTH, 1 + BACKUP_SALT_LENGTH + IV_LENGTH);
+                const key = await passphraseKey(passphrase, salt);
+
+                json = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, bytes.subarray(1 + BACKUP_SALT_LENGTH + IV_LENGTH))
+                    .catch(() => { throw new Problem("Wrong passphrase, or the backup is damaged."); });
+            } else {
+                json = bytes.subarray(1);
+            }
+
+            let backup;
+            try {
+                backup = JSON.parse(new TextDecoder().decode(json));
+            } catch {
+                throw new Problem("That backup could not be read.");
+            }
+
+            const jwks = [];
+            if (backup.identity && backup.identity.privateKey) jwks.push(backup.identity.privateKey);
+            for (const stored of Object.values(backup.chatIdentities || {})) {
+                if (stored && stored.privateKey) jwks.push(stored.privateKey);
+            }
+
+            if (!jwks.length) throw new Problem("That backup has no private key in it.");
+
+            // Peer keys let us find the sender even when the link carries no public key.
+            const publicKeys = Object.values(backup.peers || {});
+            for (const keys of Object.values(backup.chatPeers || {})) publicKeys.push(...Object.values(keys));
+
+            return { jwks, publicKeys };
+        }
+
+        /** Usable CryptoKeys plus every public key worth trying, from the JWKs we hold. */
+        async function prepare(stored) {
+            derivedPairs.clear();
+
+            const keys = [];
+            const publicKeys = [...(stored.publicKeys || [])];
+
+            for (let i = 0; i < stored.jwks.length; i++) {
+                const jwk = stored.jwks[i];
+                try {
+                    keys.push({ id: "k" + i, privateKey: await importPrivateKey(jwk) });
+                    publicKeys.push(await publicKeyOfJwk(jwk));
+                } catch {
+                    // Skip anything that is not a usable key rather than failing the whole set.
+                }
+            }
+
+            if (!keys.length) throw new Problem("None of those keys could be loaded.");
+            return { keys, publicKeys };
+        }
+
+        function loadStored() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return null;
+                const parsed = JSON.parse(raw);
+                return parsed && Array.isArray(parsed.jwks) && parsed.jwks.length ? parsed : null;
+            } catch {
+                return null;
+            }
+        }
+
+        function saveStored(stored) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+            } catch {
+                // Private windows and blocked storage just mean the key is asked for again next time.
+            }
+        }
+
+        function clearStored() {
+            try {
+                localStorage.removeItem(STORAGE_KEY);
+            } catch { /* nothing to undo */ }
+        }
+
+        const TWEMOJI = "https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/svg/";
+        const EMOJI_REGEX = /(?:\p{RI}\p{RI}|\p{Extended_Pictographic}(?:\p{EMod}|️|⃣)*(?:‍(?:\p{RI}\p{RI}|\p{Extended_Pictographic})(?:\p{EMod}|️|⃣)*)*|[0-9#*]️⃣)/gu;
+        const IMAGE_REGEX = /\.(?:png|jpe?g|gif|webp|avif|bmp)(?:[?#]|$)/i;
+        const VIDEO_REGEX = /\.(?:mp4|webm|mov)(?:[?#]|$)/i;
+
+        /** Twemoji drops the variation selector unless the sequence is joined, which is how its files are named. */
+        function twemojiName(emoji) {
+            const source = emoji.includes("‍") ? emoji : emoji.replace(/️/g, "");
+            return [...source].map(char => char.codePointAt(0).toString(16)).join("-");
+        }
+
+        function emojiNode(emoji, jumbo) {
+            const image = el("img", "emoji" + (jumbo ? " jumbo" : ""));
+            image.src = TWEMOJI + twemojiName(emoji) + ".svg";
+            image.alt = emoji;
+            image.draggable = false;
+            // Anything twemoji has no art for falls back to the reader's own emoji font.
+            image.addEventListener("error", () => image.replaceWith(document.createTextNode(emoji)), { once: true });
+            return image;
+        }
+
+        /** A run of plain text, with unicode emoji lifted out into images. */
+        function textNodes(text, ctx) {
+            const nodes = [];
+            let last = 0;
+            EMOJI_REGEX.lastIndex = 0;
+
+            for (let match; (match = EMOJI_REGEX.exec(text));) {
+                if (match.index > last) nodes.push(document.createTextNode(text.slice(last, match.index)));
+                nodes.push(emojiNode(match[0], ctx.jumbo));
+                last = match.index + match[0].length;
+            }
+
+            if (last < text.length) nodes.push(document.createTextNode(text.slice(last)));
+            return nodes;
+        }
+
+        function safeUrl(url) {
+            return /^https?:\/\//i.test(url) ? url : null;
+        }
+
+        function linkNode(url, label, ctx) {
+            const href = safeUrl(url);
+            if (!href) return document.createTextNode(label);
+
+            const anchor = el("a", null);
+            anchor.href = href;
+            anchor.target = "_blank";
+            anchor.rel = "noreferrer noopener";
+            anchor.append(...textNodes(label, ctx));
+
+            if (IMAGE_REGEX.test(href) || VIDEO_REGEX.test(href)) ctx.media.add(href);
+            return anchor;
+        }
+
+        function mentionNode(label, known) {
+            const node = el("span", "mention" + (known ? " interactive" : ""), label);
+            return node;
+        }
+
+        const RELATIVE = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+        const RELATIVE_UNITS = [["year", 31536000], ["month", 2592000], ["day", 86400], ["hour", 3600], ["minute", 60], ["second", 1]];
+
+        function relativeTime(date) {
+            const diff = (date.getTime() - Date.now()) / 1000;
+            for (const [unit, seconds] of RELATIVE_UNITS) {
+                if (Math.abs(diff) >= seconds || unit === "second") return RELATIVE.format(Math.round(diff / seconds), unit);
+            }
+        }
+
+        function discordTimestamp(seconds, style) {
+            const date = new Date(seconds * 1000);
+            if (Number.isNaN(date.getTime())) return "Invalid Date";
+
+            switch (style) {
+                case "t": return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+                case "T": return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
+                case "d": return date.toLocaleDateString([], { day: "2-digit", month: "2-digit", year: "numeric" });
+                case "D": return date.toLocaleDateString([], { dateStyle: "long" });
+                case "F": return date.toLocaleString([], { dateStyle: "full", timeStyle: "short" });
+                case "R": return relativeTime(date);
+                default: return date.toLocaleString([], { dateStyle: "long", timeStyle: "short" });
+            }
+        }
+
+        function wrap(tag, className, content, ctx) {
+            const node = el(tag, className);
+            node.append(parseInline(content, ctx));
+            return node;
+        }
+
+        function codeNode(text) {
+            return el("code", "inline", text);
+        }
+
+        function codeBlock(language, text) {
+            const pre = el("pre");
+            const code = el("code", language ? "lang-" + language : null, text);
+            pre.append(code);
+            return pre;
+        }
+
+        const INLINE_RULES = [
+            { re: /\\([\\*_~`|>#[\]()\-+.!])/g, make: (m, ctx) => textNodes(m[1], ctx) },
+            { re: /``([^`]+?)``/g, make: m => codeNode(m[1]) },
+            { re: /`([^`\n]+?)`/g, make: m => codeNode(m[1]) },
+            { re: /\|\|([\s\S]+?)\|\|/g, make: (m, ctx) => spoilerNode(m[1], ctx) },
+            { re: /\*\*\*([\s\S]+?)\*\*\*/g, make: (m, ctx) => wrap("strong", null, "*" + m[1] + "*", ctx) },
+            { re: /\*\*([\s\S]+?)\*\*/g, make: (m, ctx) => wrap("strong", null, m[1], ctx) },
+            { re: /\*(?!\s)([\s\S]+?)(?<!\s)\*/g, make: (m, ctx) => wrap("em", null, m[1], ctx) },
+            { re: /__([\s\S]+?)__/g, make: (m, ctx) => wrap("u", null, m[1], ctx) },
+            { re: /(?<![\w\\])_(?!\s)([\s\S]+?)(?<!\s)_(?!\w)/g, make: (m, ctx) => wrap("em", null, m[1], ctx) },
+            { re: /~~([\s\S]+?)~~/g, make: (m, ctx) => wrap("s", null, m[1], ctx) },
+            { re: /\[([^\][\n]+?)\]\(\s*<?([^\s<>()]+)>?\s*\)/g, make: (m, ctx) => linkNode(m[2], m[1], ctx) },
+            { re: /<(https?:\/\/[^\s<>]+)>/g, make: (m, ctx) => linkNode(m[1], m[1], ctx) },
+            { re: /https?:\/\/[^\s<>()[\]]*[^\s<>()[\].,!?;:'"]/g, make: (m, ctx) => linkNode(m[0], m[0], ctx) },
+            { re: /<@!?(\d{15,25})>/g, make: (m, ctx) => mentionNode("@" + (ctx.mentions["u" + m[1]] || "unknown-user"), !!ctx.mentions["u" + m[1]]) },
+            { re: /<@&(\d{15,25})>/g, make: (m, ctx) => mentionNode("@" + (ctx.mentions["r" + m[1]] || "unknown-role"), !!ctx.mentions["r" + m[1]]) },
+            { re: /<#(\d{15,25})>/g, make: (m, ctx) => mentionNode("#" + (ctx.mentions["c" + m[1]] || "unknown-channel"), !!ctx.mentions["c" + m[1]]) },
+            { re: /@(everyone|here)(?![\w-])/g, make: m => mentionNode("@" + m[1], true) },
+            { re: /<(a)?:(\w{2,32}):(\d{15,25})>/g, make: (m, ctx) => customEmoji(m[3], m[2], !!m[1], ctx.jumbo) },
+            { re: /<t:(-?\d{1,17})(?::([tTdDfFR]))?>/g, make: m => timestampNode(m[1], m[2]) }
+        ];
+
+        function spoilerNode(content, ctx) {
+            const node = el("span", "spoiler");
+            const inner = el("span");
+            inner.append(parseInline(content, ctx));
+            node.append(inner);
+            node.addEventListener("click", () => node.classList.add("revealed"), { once: true });
+            return node;
+        }
+
+        function customEmoji(id, name, animated, jumbo) {
+            const image = el("img", "emoji" + (jumbo ? " jumbo" : ""));
+            image.src = "https://cdn.discordapp.com/emojis/" + id + (animated ? ".gif" : ".webp") + "?size=96&quality=lossless";
+            image.alt = ":" + name + ":";
+            image.title = ":" + name + ":";
+            image.draggable = false;
+            // A deleted emoji should read as its name rather than leave a broken image behind.
+            image.addEventListener("error", () => image.replaceWith(document.createTextNode(":" + name + ":")), { once: true });
+            return image;
+        }
+
+        function timestampNode(seconds, style) {
+            const node = el("span", "ts", discordTimestamp(Number(seconds), style));
+            node.title = discordTimestamp(Number(seconds), "F");
+            return node;
+        }
+
+        /** Scans for the rule that matches earliest, so nesting follows whichever markup opened first. */
+        function parseInline(text, ctx) {
+            const frag = document.createDocumentFragment();
+            let pos = 0;
+
+            while (pos < text.length) {
+                let best = null;
+
+                for (const rule of INLINE_RULES) {
+                    rule.re.lastIndex = pos;
+                    const match = rule.re.exec(text);
+                    if (match && (!best || match.index < best.match.index)) best = { rule, match };
+                    if (best && best.match.index === pos) break;
+                }
+
+                if (!best) break;
+
+                if (best.match.index > pos) frag.append(...textNodes(text.slice(pos, best.match.index), ctx));
+
+                const made = best.rule.make(best.match, ctx);
+                frag.append(...(Array.isArray(made) ? made : [made]));
+                pos = best.match.index + best.match[0].length;
+            }
+
+            if (pos < text.length) frag.append(...textNodes(text.slice(pos), ctx));
+            return frag;
+        }
+
+        function buildList(items, index, indent, ctx) {
+            const ordered = items[index].number != null;
+            const list = el(ordered ? "ol" : "ul");
+            if (ordered && items[index].number !== "1") list.start = Number(items[index].number);
+
+            while (index < items.length && items[index].indent >= indent) {
+                const item = items[index];
+
+                if (item.indent > indent) {
+                    const [child, next] = buildList(items, index, item.indent, ctx);
+                    (list.lastElementChild || list).append(child);
+                    index = next;
+                    continue;
+                }
+
+                if ((item.number != null) !== ordered) break;
+
+                const entry = el("li");
+                entry.append(parseInline(item.text, ctx));
+                list.append(entry);
+                index++;
+            }
+
+            return [list, index];
+        }
+
+        const LIST_LINE = /^(\s*)(?:([*\-+])|(\d{1,9})[.)]) +(.*)$/;
+
+        function parseBlocks(text, parent, ctx) {
+            const lines = text.split("\n");
+            let buffer = [];
+
+            const flush = () => {
+                const paragraph = buffer.join("\n").replace(/^\n+/, "").replace(/\n+$/, "");
+                buffer = [];
+                if (paragraph) parent.append(parseInline(paragraph, ctx));
+            };
+
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i];
+                let match;
+
+                if ((match = /^>>> ?([\s\S]*)$/.exec(line))) {
+                    flush();
+                    const quote = el("blockquote");
+                    parseBlocks([match[1], ...lines.slice(i + 1)].join("\n"), quote, ctx);
+                    parent.append(quote);
+                    return;
+                }
+
+                if ((match = /^> ?(.*)$/.exec(line))) {
+                    flush();
+                    const quoted = [match[1]];
+                    while (i + 1 < lines.length && /^> ?/.test(lines[i + 1])) quoted.push(lines[++i].replace(/^> ?/, ""));
+
+                    const quote = el("blockquote");
+                    parseBlocks(quoted.join("\n"), quote, ctx);
+                    parent.append(quote);
+                    continue;
+                }
+
+                if ((match = /^(#{1,3}) +(.+)$/.exec(line))) {
+                    flush();
+                    parent.append(wrap("h" + match[1].length, null, match[2], ctx));
+                    continue;
+                }
+
+                if ((match = /^-# +(.+)$/.exec(line))) {
+                    flush();
+                    parent.append(wrap("div", "subtext", match[1], ctx));
+                    continue;
+                }
+
+                if (LIST_LINE.test(line)) {
+                    flush();
+                    const items = [];
+                    while (i < lines.length && (match = LIST_LINE.exec(lines[i]))) {
+                        items.push({ indent: match[1].length, number: match[3] || null, text: match[4] });
+                        i++;
+                    }
+                    i--;
+
+                    // A run can hold several lists, since switching between bullets and numbers starts a new one.
+                    for (let index = 0; index < items.length;) {
+                        const [list, next] = buildList(items, index, items[index].indent, ctx);
+                        parent.append(list);
+                        index = next > index ? next : index + 1;
+                    }
+                    continue;
+                }
+
+                buffer.push(line);
+            }
+
+            flush();
+        }
+
+        function splitFences(text) {
+            const segments = [];
+            const fence = /```(?:([a-zA-Z0-9+#._-]*)\n)?([\s\S]*?)```/g;
+            let last = 0;
+
+            for (let match; (match = fence.exec(text));) {
+                if (match.index > last) segments.push({ text: text.slice(last, match.index) });
+                segments.push({ code: true, language: match[1] || "", text: match[2].replace(/\n$/, "") });
+                last = fence.lastIndex;
+            }
+
+            if (last < text.length) segments.push({ text: text.slice(last) });
+            return segments;
+        }
+
+        /** Discord blows emoji up when a message is nothing but emoji. */
+        function isJumbo(text) {
+            const withoutEmoji = text
+                .replace(/<a?:\w{2,32}:\d{15,25}>/g, "")
+                .replace(EMOJI_REGEX, "")
+                .trim();
+
+            if (withoutEmoji) return false;
+            const custom = (text.match(/<a?:\w{2,32}:\d{15,25}>/g) || []).length;
+            EMOJI_REGEX.lastIndex = 0;
+            const unicode = (text.match(EMOJI_REGEX) || []).length;
+            return custom + unicode > 0 && custom + unicode <= 27;
+        }
+
+        function renderMarkup(text, mentions) {
+            const ctx = { mentions: mentions || {}, media: new Set(), jumbo: isJumbo(text) };
+            const root = el("div", "markup");
+
+            for (const segment of splitFences(text)) {
+                if (segment.code) root.append(codeBlock(segment.language, segment.text));
+                else parseBlocks(segment.text, root, ctx);
+            }
+
+            for (const url of ctx.media) {
+                const frame = el("div", "media");
+                if (VIDEO_REGEX.test(url)) {
+                    const video = el("video");
+                    video.src = url;
+                    video.controls = true;
+                    frame.append(video);
+                } else {
+                    const image = el("img");
+                    image.src = url;
+                    image.alt = "";
+                    image.loading = "lazy";
+                    image.addEventListener("error", () => frame.remove(), { once: true });
+                    frame.append(image);
+                }
+                root.append(frame);
+            }
+
+            return root;
+        }
+
+        const params = new URLSearchParams(location.search);
+        const scroller = document.getElementById("scroller");
+        const forgetButton = document.getElementById("forget");
+        const themeButton = document.getElementById("theme");
+
+        const message = {
+            payload: (/[?&]m=([A-Za-z0-9_-]+)/.exec(location.search) || [])[1] || null,
+            senderKey: params.get("k"),
+            authorId: params.get("u"),
+            name: params.get("n") || "Unknown User",
+            avatar: params.get("a"),
+            color: params.get("c"),
+            sent: Number(params.get("t")) || null,
+            mentions: parseMentions(params.get("x"))
+        };
+
+        function parseMentions(raw) {
+            const mentions = {};
+            if (!raw) return mentions;
+            for (const entry of raw.split("|")) {
+                const at = entry.indexOf("~");
+                if (at > 0) mentions[entry.slice(0, at)] = entry.slice(at + 1);
+            }
+            return mentions;
+        }
+
+        /** Discord picks the default avatar from the id under the new username system. */
+        function defaultAvatarUrl() {
+            let index = 0;
+            try {
+                if (message.authorId) index = Number(BigInt(message.authorId) >> 22n) % 6;
+            } catch { /* a malformed id just gets the first default */ }
+            return "https://cdn.discordapp.com/embed/avatars/" + index + ".png";
+        }
+
+        function avatarUrl() {
+            if (message.avatar && /^a?_?[0-9a-f]{32}$/.test(message.avatar) && message.authorId) {
+                const extension = message.avatar.startsWith("a_") ? "gif" : "png";
+                return "https://cdn.discordapp.com/avatars/" + message.authorId + "/" + message.avatar + "." + extension + "?size=80";
+            }
+            return defaultAvatarUrl();
+        }
+
+        function headerTimestamp(date) {
+            const time = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+            const today = new Date();
+            const yesterday = new Date(today.getTime() - 86400000);
+
+            if (date.toDateString() === today.toDateString()) return "Today at " + time;
+            if (date.toDateString() === yesterday.toDateString()) return "Yesterday at " + time;
+            return date.toLocaleDateString([], { day: "2-digit", month: "2-digit", year: "numeric" });
+        }
+
+        let contentSlot;
+
+        function drawShell() {
+            scroller.replaceChildren();
+            const date = message.sent ? new Date(message.sent * 1000) : new Date();
+
+            const divider = el("div", "divider");
+            divider.append(el("span", null, date.toLocaleDateString([], { dateStyle: "long" })));
+            scroller.append(divider);
+
+            const wrapper = el("div", "message");
+
+            const avatar = el("img", "avatar");
+            avatar.src = avatarUrl();
+            avatar.alt = "";
+            avatar.addEventListener("error", () => { avatar.src = defaultAvatarUrl(); }, { once: true });
+            wrapper.append(avatar);
+
+            const head = el("h3", "msg-head");
+            const username = el("span", "username", message.name);
+            if (message.color && /^[0-9a-f]{6}$/i.test(message.color)) username.style.color = "#" + message.color;
+            head.append(username);
+
+            const stamp = el("span", "timestamp", headerTimestamp(date));
+            stamp.title = date.toLocaleString([], { dateStyle: "full", timeStyle: "medium" });
+            head.append(stamp);
+            wrapper.append(head);
+
+            contentSlot = el("div", "markup");
+            wrapper.append(contentSlot);
+            scroller.append(wrapper);
+        }
+
+        function showSkeleton() {
+            const first = el("span", "skeleton");
+            first.style.width = "38%";
+            const second = el("span", "skeleton");
+            second.style.width = "22%";
+            contentSlot.replaceChildren(first, second);
+        }
+
+        function showLocked() {
+            const locked = el("span", "locked");
+            locked.append(svg("M7 10V7a5 5 0 0 1 10 0v3M5 10h14v10H5z", 16));
+            locked.append(document.createTextNode("Encrypted message"));
+            contentSlot.replaceChildren(locked);
+        }
+
+        function showContent(result) {
+            const { text, header } = result;
+
+            if (header) {
+                Object.assign(message, {
+                    authorId: header.u,
+                    name: header.n || "Unknown User",
+                    avatar: header.a || null,
+                    color: header.c || null,
+                    sent: Number(header.t) || null,
+                    mentions: header.x || {}
+                });
+                drawShell();
+            }
+
+            const rendered = renderMarkup(text, message.mentions);
+            rendered.classList.add("fade-in");
+            contentSlot.replaceChildren(...rendered.childNodes);
+            contentSlot.className = "markup fade-in";
+            if (!header) contentSlot.append(el("p", "note", "The name, avatar and time come from the link and are not verified."));
+            forgetButton.classList.toggle("hidden", !loadStored());
+        }
+
+        /** The paste-your-key card, which doubles as the error surface. */
+        function showKeyCard(errorText) {
+            const card = el("div", "card");
+            card.append(el("h2", null, "Unlock this message"));
+
+            const error = el("p", "error" + (errorText ? "" : " hidden"), errorText || "");
+            card.append(error);
+            card.append(el("p", null, "Paste the key backup from E2EEChat: open the plugin's settings in Discord and press Export my keys."));
+
+            const label = el("label", null, "Key backup or private key");
+            const secret = el("textarea", "field");
+            secret.placeholder = "EQE2EKEY1:…";
+            secret.spellcheck = false;
+            secret.autocapitalize = "off";
+            label.append(secret);
+            card.append(label);
+
+            const passLabel = el("label", "hidden", "Backup passphrase");
+            const passphrase = el("input", "field");
+            passphrase.type = "password";
+            passphrase.placeholder = "The passphrase you gave the backup";
+            passLabel.append(passphrase);
+            card.append(passLabel);
+
+            secret.addEventListener("input", () => {
+                passLabel.classList.toggle("hidden", !isEncryptedBackup(secret.value));
+            });
+
+            const row = el("div", "row");
+            const remember = el("label", "check");
+            const checkbox = el("input");
+            checkbox.type = "checkbox";
+            checkbox.checked = false;
+            remember.append(checkbox, document.createTextNode("Remember on this device"));
+
+            const unlock = el("button", "btn", "Unlock");
+            row.append(unlock, remember);
+            card.append(row);
+
+            card.append(el("p", "note", "Your key is read here and never sent anywhere — this page cannot reach the network at all. Only ever paste it into a copy of this page you trust."));
+
+            const submit = async () => {
+                if (!secret.value.trim()) return secret.focus();
+
+                unlock.disabled = true;
+                unlock.textContent = "Unlocking…";
+
+                try {
+                    const stored = await readSecret(secret.value, passphrase.value);
+                    const ready = await prepare(stored);
+                    const result = await decryptPayload(message.payload, message.authorId, ready.keys, publicKeysFor(ready));
+
+                    if (checkbox.checked) saveStored(stored);
+                    showContent(result);
+                } catch (err) {
+                    unlock.disabled = false;
+                    unlock.textContent = "Unlock";
+                    error.textContent = err instanceof Problem ? err.message : "Something went wrong reading that key.";
+                    error.classList.remove("hidden");
+                    passLabel.classList.toggle("hidden", !isEncryptedBackup(secret.value));
+                }
+            };
+
+            unlock.addEventListener("click", submit);
+            secret.addEventListener("keydown", event => {
+                if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) submit();
+            });
+            passphrase.addEventListener("keydown", event => {
+                if (event.key === "Enter") submit();
+            });
+
+            contentSlot.replaceChildren(card);
+            secret.focus();
+        }
+
+        /** Every public key the sender could have used, with the one in the link first. */
+        function publicKeysFor(ready) {
+            const keys = [];
+            if (message.senderKey) keys.push(message.senderKey);
+            for (const key of ready.publicKeys) if (!keys.includes(key)) keys.push(key);
+            return keys;
+        }
+
+        function showNotice(title, body) {
+            const card = el("div", "card");
+            card.append(el("h2", null, title));
+            card.append(el("p", null, body));
+            contentSlot.replaceChildren(card);
+        }
+
+        /** Nothing to decrypt, so offer to take a link instead. */
+        function showEmptyState() {
+            const card = el("div", "card");
+            card.append(el("h2", null, "Nothing to open"));
+            card.append(el("p", null, "This page reads the encrypted messages E2EEChat sends. Paste one of those links below, or open a link someone sent you."));
+
+            const input = el("input", "field");
+            input.type = "text";
+            input.placeholder = "https://…?m=…";
+
+            const row = el("div", "row");
+            const grow = el("div", "grow");
+            grow.append(input);
+            const open = el("button", "btn", "Open");
+            row.append(grow, open);
+            card.append(row);
+
+            const go = () => {
+                const match = /[?&]m=/.exec(input.value);
+                if (!match) return;
+                location.search = input.value.slice(input.value.indexOf("?")).replace(/[\s<>()].*$/s, "");
+            };
+
+            open.addEventListener("click", go);
+            input.addEventListener("keydown", event => {
+                if (event.key === "Enter") go();
+            });
+
+            contentSlot.replaceChildren(card);
+        }
+
+        forgetButton.addEventListener("click", () => {
+            clearStored();
+            derivedPairs.clear();
+            forgetButton.classList.add("hidden");
+            contentSlot.className = "markup";
+            showKeyCard(null);
+        });
+
+        const SUN = "M12 4V2m0 20v-2m8-8h2M2 12h2m13.66-5.66 1.41-1.41M4.93 19.07l1.41-1.41m0-11.32L4.93 4.93m14.14 14.14-1.41-1.41M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0";
+        const MOON = "M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z";
+
+        function applyTheme(theme) {
+            document.documentElement.dataset.theme = theme;
+            themeButton.replaceChildren(svg(theme === "light" ? MOON : SUN, 20));
+            try {
+                localStorage.setItem("equicord-e2ee-viewer.theme", theme);
+            } catch { /* the default is fine */ }
+        }
+
+        themeButton.addEventListener("click", () => {
+            applyTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light");
+        });
+
+        let savedTheme = null;
+        try {
+            savedTheme = localStorage.getItem("equicord-e2ee-viewer.theme");
+        } catch { /* the default is fine */ }
+
+        applyTheme(savedTheme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"));
+
+        async function main() {
+            drawShell();
+
+            if (!message.payload) return showEmptyState();
+
+            if (!window.isSecureContext || !crypto.subtle) {
+                return showNotice(
+                    "This page needs a secure origin",
+                    "Browsers only hand out the decryption primitives over https, or from localhost. Open this page from the site you host it on rather than from a file on disk."
+                );
+            }
+
+            const stored = loadStored();
+            if (!stored) {
+                showLocked();
+                return showKeyCard(null);
+            }
+
+            forgetButton.classList.remove("hidden");
+            showSkeleton();
+
+            try {
+                const ready = await prepare(stored);
+                showContent(await decryptPayload(message.payload, message.authorId, ready.keys, publicKeysFor(ready)));
+            } catch (err) {
+                showKeyCard(err instanceof Problem ? err.message : "The key saved on this device could not open this message.");
+            }
+        }
+
+        main();
+    </script>
+</body>
+
+</html>
