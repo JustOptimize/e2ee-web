@@ -602,6 +602,16 @@ textarea.field {
     color: var(--text-muted);
 }
 
+.note + .note {
+    margin-top: 2px;
+}
+
+.btn.save-key {
+    margin-top: 8px;
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+}
+
 .hidden {
     display: none !important;
 }

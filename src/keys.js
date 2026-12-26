@@ -95,10 +95,17 @@ async function readBackup(trimmed, passphrase) {
     if (!jwks.length) throw new Problem("That backup has no private key in it.");
 
     // Peer keys let us find the sender even when the link carries no public key.
-    const publicKeys = Object.values(backup.peers || {});
-    for (const keys of Object.values(backup.chatPeers || {})) publicKeys.push(...Object.values(keys));
+    // Keeping whose key is whose lets us check the name on a message, too.
+    const publicKeys = [];
+    const peers = {};
+    for (const saved of [backup.peers || {}, ...Object.values(backup.chatPeers || {})]) {
+        for (const [userId, key] of Object.entries(saved)) {
+            publicKeys.push(key);
+            (peers[userId] ||= []).push(key);
+        }
+    }
 
-    return { jwks, publicKeys };
+    return { jwks, publicKeys, peers };
 }
 
 /** Usable CryptoKeys plus every public key worth trying, from the JWKs we hold. */
@@ -111,15 +118,16 @@ async function prepare(stored) {
     for (let i = 0; i < stored.jwks.length; i++) {
         const jwk = stored.jwks[i];
         try {
-            keys.push({ id: "k" + i, privateKey: await importPrivateKey(jwk) });
-            publicKeys.push(await publicKeyOfJwk(jwk));
+            const publicKey = await publicKeyOfJwk(jwk);
+            keys.push({ id: "k" + i, privateKey: await importPrivateKey(jwk), publicKey });
+            publicKeys.push(publicKey);
         } catch {
             // Skip anything that is not a usable key rather than failing the whole set.
         }
     }
 
     if (!keys.length) throw new Problem("None of those keys could be loaded.");
-    return { keys, publicKeys };
+    return { keys, publicKeys, peers: stored.peers };
 }
 
 function loadStored() {

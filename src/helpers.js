@@ -40,7 +40,25 @@ function toBase64(bytes) {
     return btoa(binary);
 }
 
+/** Public keys get pasted with stray spaces or without their padding, so bring them to one form before comparing. */
+function normaliseKey(text) {
+    return toBase64(fromBase64(text.trim().replace(/=+$/, "")));
+}
+
+function concat(...parts) {
+    const joined = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
+    let offset = 0;
+    for (const part of parts) {
+        joined.set(part, offset);
+        offset += part.length;
+    }
+    return joined;
+}
+
 /** Thrown for anything we want to show the reader verbatim. */
 class Problem extends Error { }
+
+/** None of the public keys we hold belong to the sender, or the message was never for us. The two look the same from here. */
+class UnknownSender extends Problem { }
 
 export { };

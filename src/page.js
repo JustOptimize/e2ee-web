@@ -107,7 +107,50 @@ function showLocked() {
     contentSlot.replaceChildren(locked);
 }
 
-function showContent(result) {
+/** Adds a sender's public key to what we hold, keeping any other keys saved for them. */
+function withSender(stored, userId, publicKey) {
+    return {
+        ...stored,
+        publicKeys: [...stored.publicKeys || [], publicKey],
+        peers: { ...stored.peers, [userId]: [...stored.peers?.[userId] || [], publicKey] }
+    };
+}
+
+/**
+ * What we can say about who wrote it. The name comes from the message, so it only counts if the key is the one
+ * saved for them. With keys remembered on this device, an unknown one can be saved from here.
+ */
+async function senderNote(result, ready, remembered) {
+    const { header, signedBy } = result;
+    if (!header) return [el("p", "note", "The name, avatar and time come from the link and are not verified.")];
+
+    const key = normaliseKey(signedBy);
+    if (ready.keys.some(entry => entry.publicKey === key)) return [el("p", "note", "Written with your own key.")];
+    if (!ready.peers) return [el("p", "note", "Sender not verified. Paste your key backup again to check who this is from.")];
+
+    const saved = (ready.peers[header.u] || []).map(normaliseKey);
+    if (saved.includes(key)) return [el("p", "note", "Sender verified with the key you saved for them.")];
+
+    const nodes = [
+        el("p", "note", saved.length
+            ? "Sender not verified. They used a different key than the one you saved, so they made a new one or someone is pretending to be them."
+            : "Sender not verified. You have no key saved for this person."),
+        el("p", "note", (saved.length ? "This message: " : "Fingerprint: ") + await fingerprint(key))
+    ];
+    if (saved.length) nodes.push(el("p", "note", "Saved: " + (await Promise.all(saved.map(fingerprint))).join(", ")));
+    if (!remembered) return nodes;
+
+    const save = el("button", "btn ghost save-key", "Save key");
+    save.addEventListener("click", async () => {
+        const updated = withSender(remembered, header.u, key);
+        saveStored(updated);
+        showContent(result, await prepare(updated), updated);
+    });
+    nodes.push(el("p", "note", "Only save it once you have checked the fingerprint with them in a call or another app."), save);
+    return nodes;
+}
+
+async function showContent(result, ready, remembered) {
     const { text, header } = result;
 
     if (header) {
@@ -126,8 +169,78 @@ function showContent(result) {
     rendered.classList.add("fade-in");
     contentSlot.replaceChildren(...rendered.childNodes);
     contentSlot.className = "markup fade-in";
-    if (!header) contentSlot.append(el("p", "note", "The name, avatar and time come from the link and are not verified."));
     forgetButton.classList.toggle("hidden", !loadStored());
+    contentSlot.append(...await senderNote(result, ready, remembered));
+}
+
+/** Opens the message with these keys, or asks for the sender's when an older message needs it. */
+async function openMessage(stored, remember) {
+    const ready = await prepare(stored);
+
+    let result;
+    try {
+        result = await decryptPayload(message.payload, message.authorId, ready.keys, publicKeysFor(ready));
+    } catch (err) {
+        if (err instanceof UnknownSender && !message.senderKey) return showSenderCard(stored, remember);
+        throw err;
+    }
+
+    if (remember) saveStored(stored);
+    await showContent(result, ready, remember ? stored : null);
+}
+
+/** Older messages only open with the sender's public key, and they do not say whose that is. */
+function showSenderCard(stored, remember) {
+    const card = el("div", "card");
+    card.append(el("h2", null, "Who sent this?"));
+
+    const error = el("p", "error hidden");
+    card.append(error);
+    card.append(el("p", null, "This is an older message, and none of the keys you saved open it. Paste the public key of whoever sent it."));
+
+    const label = el("label", null, "Their public key");
+    const input = el("input", "field");
+    input.type = "text";
+    input.spellcheck = false;
+    label.append(input);
+    card.append(label);
+
+    const row = el("div", "row");
+    const open = el("button", "btn", "Open");
+    const back = el("button", "btn ghost", "Use another key of mine");
+    row.append(open, back);
+    card.append(row);
+    if (remember) card.append(el("p", "note", "It is remembered on this device, so you only do this once per person."));
+
+    const submit = async () => {
+        if (!input.value.trim()) return input.focus();
+
+        try {
+            const publicKey = normaliseKey(input.value);
+            await crypto.subtle.importKey("raw", fromBase64(publicKey), CURVE, false, []);
+
+            const { keys } = await prepare(stored);
+            const result = await decryptPayload(message.payload, message.authorId, keys, [publicKey]);
+
+            const updated = withSender(stored, result.header ? result.header.u : message.authorId, publicKey);
+            if (remember) saveStored(updated);
+            await showContent(result, await prepare(updated), remember ? updated : null);
+        } catch (err) {
+            error.textContent = err instanceof UnknownSender
+                ? "That key does not open it. It is the wrong key, or the message was not encrypted for you."
+                : err instanceof Problem ? err.message : "That is not a public key. Copy it again with Copy key in the plugin.";
+            error.classList.remove("hidden");
+        }
+    };
+
+    open.addEventListener("click", submit);
+    back.addEventListener("click", () => showKeyCard(null));
+    input.addEventListener("keydown", event => {
+        if (event.key === "Enter") submit();
+    });
+
+    contentSlot.replaceChildren(card);
+    input.focus();
 }
 
 /** The paste-your-key card, which doubles as the error surface. */
@@ -178,12 +291,7 @@ function showKeyCard(errorText) {
         unlock.textContent = "Unlocking…";
 
         try {
-            const stored = await readSecret(secret.value, passphrase.value);
-            const ready = await prepare(stored);
-            const result = await decryptPayload(message.payload, message.authorId, ready.keys, publicKeysFor(ready));
-
-            if (checkbox.checked) saveStored(stored);
-            showContent(result);
+            await openMessage(await readSecret(secret.value, passphrase.value), checkbox.checked);
         } catch (err) {
             unlock.disabled = false;
             unlock.textContent = "Unlock";
@@ -305,8 +413,7 @@ async function main() {
     showSkeleton();
 
     try {
-        const ready = await prepare(stored);
-        showContent(await decryptPayload(message.payload, message.authorId, ready.keys, publicKeysFor(ready)));
+        await openMessage(stored, true);
     } catch (err) {
         showKeyCard(err instanceof Problem ? err.message : "The key saved on this device could not open this message.");
     }
