@@ -223,6 +223,16 @@ body {
     color: var(--text-header);
 }
 
+.verified {
+    margin-left: 0.25rem;
+    color: var(--green);
+    cursor: default;
+}
+
+.verified svg {
+    vertical-align: -0.15em;
+}
+
 .timestamp {
     margin-left: 0.25rem;
     font-size: 0.75rem;

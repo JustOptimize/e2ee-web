@@ -116,6 +116,17 @@ function withSender(stored, userId, publicKey) {
     };
 }
 
+/** A small shield next to the name, for when there is nothing to warn about. */
+function markVerified(label) {
+    const icon = svg("M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6zM9 11.5l2 2 4-4", 16);
+    const badge = el("span", "verified");
+    badge.title = label;
+    badge.setAttribute("role", "img");
+    badge.setAttribute("aria-label", label);
+    badge.append(icon);
+    scroller.querySelector(".username").after(badge);
+}
+
 /**
  * What we can say about who wrote it. The name comes from the message, so it only counts if the key is the one
  * saved for them. With keys remembered on this device, an unknown one can be saved from here.
@@ -125,11 +136,17 @@ async function senderNote(result, ready, remembered) {
     if (!header) return [el("p", "note", "The name, avatar and time come from the link and are not verified.")];
 
     const key = normaliseKey(signedBy);
-    if (ready.keys.some(entry => entry.publicKey === key)) return [el("p", "note", "Written with your own key.")];
+    if (ready.keys.some(entry => entry.publicKey === key)) {
+        markVerified("Written with your own key");
+        return [];
+    }
     if (!ready.peers) return [el("p", "note", "Sender not verified. Paste your key backup again to check who this is from.")];
 
     const saved = (ready.peers[header.u] || []).map(normaliseKey);
-    if (saved.includes(key)) return [el("p", "note", "Sender verified with the key you saved for them.")];
+    if (saved.includes(key)) {
+        markVerified("Sender verified");
+        return [];
+    }
 
     const nodes = [
         el("p", "note", saved.length
